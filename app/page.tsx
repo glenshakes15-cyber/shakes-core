@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { loadSettings, saveSettings, Settings } from "@/lib/settings";
+import { loadSettings, saveSettings, Settings, Sensitivity } from "@/lib/settings";
 import { AudioLevelMonitor } from "@/lib/audioLevel";
 import { SettingsDialog } from "@/components/SettingsDialog";
 
@@ -53,7 +53,7 @@ export default function Home() {
     return () => { try { rec.stop(); } catch {} };
   }, []);
 
-  // Audio level
+  // Audio level monitor
   useEffect(() => {
     if (settings.voiceMode === "off") {
       audioMonitorRef.current?.stop();
@@ -67,7 +67,7 @@ export default function Home() {
     return () => { monitor.stop(); };
   }, [settings.voiceMode]);
 
-  // Voice state
+  // Voice state + silence timeout
   useEffect(() => {
     if (settings.voiceMode === "off") {
       stopListening();
@@ -203,13 +203,21 @@ export default function Home() {
     setInput("");
   }
 
+  function sensitivityLabel(s: Sensitivity) {
+    switch (s) {
+      case "low": return "LOW";
+      case "medium": return "MEDIUM";
+      case "high": return "HIGH";
+    }
+  }
+
   return (
     <div className="relative min-h-screen bg-[#05070a] text-cyan-200 font-mono overflow-hidden">
-      {/* Subtle radial gradient background */}
+      {/* Background glow */}
       <div className="absolute inset-0 pointer-events-none"
            style={{
              background:
-               "radial-gradient(1200px 600px at 50% -10%, rgba(8,145,178,0.15), transparent 60%), radial-gradient(800px 400px at 80% 110%, rgba(8,145,178,0.1), transparent 60%)",
+               "radial-gradient(1000px 500px at 50% -10%, rgba(8,145,178,0.12), transparent 60%), radial-gradient(800px 400px at 80% 110%, rgba(8,145,178,0.08), transparent 60%)",
            }}
       />
 
@@ -227,7 +235,7 @@ export default function Home() {
             className="px-3 py-1.5 rounded border border-cyan-800 bg-cyan-950/40 hover:bg-cyan-900/60 transition text-xs"
             onClick={() => setShowSettings(true)}
           >
-            SYSTEM
+            SETTINGS
           </button>
           <button
             className="px-3 py-1.5 rounded border border-cyan-800 bg-cyan-950/40 hover:bg-cyan-900/60 transition text-xs"
@@ -250,26 +258,32 @@ export default function Home() {
 
       {/* Main layout */}
       <main className="relative z-10 grid grid-cols-12 gap-4 p-4 h-[calc(100vh-64px)]">
-        {/* Left: Voice + Status */}
+        {/* Left: Senses panel */}
         <aside className="col-span-3 flex flex-col gap-3">
           <div className="border border-cyan-900/70 rounded bg-black/50 p-3">
             <div className="text-[10px] uppercase tracking-widest text-cyan-600 mb-1">
-              Voice Activity
+              Senses
             </div>
-            <div className="h-1.5 bg-cyan-950/60 rounded">
+            <div className="text-[10px] text-cyan-500 mb-1">
+              Microphone Level
+            </div>
+            <div className="h-2 bg-cyan-950/60 rounded">
               <div
                 className="h-full bg-cyan-400 rounded transition-all shadow-[0_0_8px_rgba(34,211,238,0.7)]"
                 style={{ width: `${Math.max(0, Math.min(1, level) * 100)}%` }}
               />
             </div>
             <div className="mt-2 text-xs">
-              State: <span className="text-cyan-100">{voiceState.toUpperCase()}</span>
+              Hearing: <span className="text-cyan-100">{voiceState.toUpperCase()}</span>
+            </div>
+            <div className="mt-1 text-xs">
+              Sensitivity: <span className="text-cyan-100">{sensitivityLabel(settings.voiceSensitivity)}</span>
             </div>
           </div>
 
           <div className="border border-cyan-900/70 rounded bg-black/50 p-3 flex-1 overflow-hidden flex flex-col">
             <div className="text-[10px] uppercase tracking-widest text-cyan-600 mb-2">
-              System Log
+              Facts / Log
             </div>
             <div className="flex-1 overflow-auto text-[11px] space-y-1 pr-1">
               {messages.slice(-60).map((m, i) => (
@@ -284,24 +298,25 @@ export default function Home() {
           </div>
         </aside>
 
-        {/* Center: Core + Visual */}
+        {/* Center: HUD with camera */}
         <section className="col-span-6 flex flex-col">
-          {/* Core visual */}
-          <div className="relative border border-cyan-900/70 rounded bg-black/50 flex-1 overflow-hidden flex items-center justify-center">
-            {/* Animated core rings */}
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <div className="w-40 h-40 rounded-full border border-cyan-700/40 animate-[spin_12s_linear_infinite]" />
-              <div className="w-56 h-56 rounded-full border border-cyan-800/30 animate-[spin_18s_linear_infinite_reverse]" />
-              <div className="w-72 h-72 rounded-full border border-cyan-900/20 animate-[spin_24s_linear_infinite]" />
-            </div>
+          <div className="relative border border-cyan-900/70 rounded bg-black/50 flex-1 overflow-hidden">
+            {/* Scanlines overlay */}
+            <div className="absolute inset-0 pointer-events-none opacity-20"
+                 style={{
+                   backgroundImage:
+                     "repeating-linear-gradient(0deg, rgba(8,145,178,0.12) 0px, rgba(8,145,178,0.12) 1px, transparent 1px, transparent 3px)",
+                 }}
+            />
 
-            {/* Optional camera feed overlay */}
             {cameraOn ? (
-              <video ref={videoRef} className="relative z-10 w-full h-full object-cover opacity-70 mix-blend-screen" />
+              <video ref={videoRef} className="w-full h-full object-cover opacity-80 mix-blend-screen" />
             ) : (
-              <div className="relative z-10 text-center">
-                <div className="text-xs text-cyan-600 mb-1">NO VISUAL FEED</div>
-                <div className="text-[10px] text-cyan-700">ENABLE CAMERA TO BEGIN SCANNING</div>
+              <div className="w-full h-full flex items-center justify-center text-center">
+                <div>
+                  <div className="text-xs text-cyan-600 mb-1">NO VISUAL FEED</div>
+                  <div className="text-[10px] text-cyan-700">ENABLE CAMERA TO BEGIN SCANNING</div>
+                </div>
               </div>
             )}
 
@@ -318,23 +333,23 @@ export default function Home() {
               className="px-3 py-2 rounded border border-cyan-800 bg-cyan-950/40 hover:bg-cyan-900/60 transition text-xs"
               onClick={cameraOn ? stopCamera : startCamera}
             >
-              {cameraOn ? "DISABLE VISUAL" : "ENABLE VISUAL"}
+              {cameraOn ? "DISABLE CAMERA" : "ENABLE CAMERA"}
             </button>
             <button
               className="px-3 py-2 rounded border border-cyan-800 bg-cyan-950/40 hover:bg-cyan-900/60 transition text-xs disabled:opacity-50"
               onClick={describeFrame}
               disabled={!cameraOn}
             >
-              ANALYZE FRAME
+              LOOK AND DESCRIBE
             </button>
           </div>
         </section>
 
-        {/* Right: Chat / Input */}
+        {/* Right: Command input */}
         <aside className="col-span-3 flex flex-col">
           <div className="border border-cyan-900/70 rounded bg-black/50 p-3 flex-1 flex flex-col">
             <div className="text-[10px] uppercase tracking-widest text-cyan-600 mb-2">
-              Command Channel
+              Command
             </div>
             <div className="flex-1 overflow-auto text-[11px] space-y-1 pr-1 mb-2">
               {messages.slice(-30).map((m, i) => (
@@ -346,7 +361,7 @@ export default function Home() {
             <div className="flex gap-2">
               <input
                 className="flex-1 px-2 py-1.5 rounded border border-cyan-800 bg-black/60 text-cyan-100 placeholder-cyan-700 text-xs focus:outline-none focus:ring-1 focus:ring-cyan-600"
-                placeholder="Type command..."
+                placeholder="Type or speak..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") handleSend(); }}
